@@ -33,7 +33,7 @@ DEFAULT_BUILTIN = os.path.join(
 BACKUP_EXT = ".gles"
 
 SKIP_NAMES = {"unity default resources", "unity_builtin_extra"}
-SKIP_SUFFIXES = (".android", ".gles", ".orig", ".bak", ".resS")
+SKIP_SUFFIXES = (".android", ".gles", ".orig", ".bak", ".resS", ".world", ".test")
 
 # mapeamentos seguros: mesmo shader, agora na versao compilada para desktop
 SAFE_EXACT = {
@@ -71,10 +71,20 @@ PREFIX = {
     "Hidden/Unlit/Premultiplied Colored": "UI-Unlit-Transparent",
 }
 
+# UI do NGUI segura: somente os atlas transparentes (nao mexe em texto/fonte)
+UI_PREFIX = {
+    "Unlit - Transparent Colored": "UI-Unlit-Transparent",
+    "Unlit - Premultiplied Colored": "UI-Unlit-Transparent",
+}
 
-def target_for(name: str, aggressive: bool = False) -> str | None:
+
+def target_for(name: str, aggressive: bool = False, ui: bool = False) -> str | None:
     if name in SAFE_EXACT:
         return SAFE_EXACT[name]
+    if ui:
+        for pref, dst in UI_PREFIX.items():
+            if name.startswith(pref):
+                return dst
     if aggressive:
         if name in AGGRESSIVE_EXACT:
             return AGGRESSIVE_EXACT[name] or None
@@ -96,7 +106,8 @@ def load_builtin(path: str) -> dict:
     return out
 
 
-def show(data_dir: str, builtin_path: str, aggressive: bool = False) -> None:
+def show(data_dir: str, builtin_path: str, aggressive: bool = False,
+         ui: bool = False) -> None:
     builtin = load_builtin(builtin_path)
     UnityPy = U.load_unitypy()
     env = UnityPy.load(data_dir)
@@ -109,13 +120,13 @@ def show(data_dir: str, builtin_path: str, aggressive: bool = False) -> None:
             continue
         tree = obj.read_typetree()
         name = tree.get("m_Name", "")
-        dst = target_for(name, aggressive)
+        dst = target_for(name, aggressive, ui)
         flag = f"-> {dst}" if dst else "(sem equivalente)"
         print(f'{base:44} {name or "<vazio>":36} {flag}')
 
 
 def run(data_dir: str, builtin_path: str, only: str | None, dry_run: bool,
-        aggressive: bool = False) -> dict:
+        aggressive: bool = False, ui: bool = False) -> dict:
     builtin = load_builtin(builtin_path)
     UnityPy = U.load_unitypy()
     env = UnityPy.load(data_dir)
@@ -135,7 +146,7 @@ def run(data_dir: str, builtin_path: str, only: str | None, dry_run: bool,
             continue
         tree = obj.read_typetree()
         name = tree.get("m_Name", "")
-        dst = target_for(name, aggressive)
+        dst = target_for(name, aggressive, ui)
         if not dst:
             missing.append((base, name))
             continue
@@ -190,6 +201,10 @@ def main() -> int:
     ap.add_argument("--revert", action="store_true")
     ap.add_argument("--all", action="store_true",
                     help="inclui mapeamentos por aproximacao (car paint, UI NGUI, etc.)")
+    ap.add_argument("--ui", action="store_true",
+                    help="EXPERIMENTAL/PERIGOSO: mapeia os atlas de UI. Quebrou os "
+                         "textos/icones do NGUI (caixas pretas) e foi revertido; "
+                         "use tools/_revert_ui.py se testar.")
     args = ap.parse_args()
 
     data = U.resolve_data_dir(args.data)
@@ -202,10 +217,10 @@ def main() -> int:
         sys.exit(f"unity_builtin_extra nao encontrado: {args.builtin}")
 
     if args.show:
-        show(data, args.builtin, args.all)
+        show(data, args.builtin, args.all, args.ui)
         return 0
 
-    res = run(data, args.builtin, args.only, args.dry_run, args.all)
+    res = run(data, args.builtin, args.only, args.dry_run, args.all, args.ui)
     print(f"Shaders substituidos: {res['replaced']} em {res['files']} arquivo(s)"
           + (" (dry-run)" if res["dry_run"] else ""))
     for line in res["details"]:

@@ -1,0 +1,329 @@
+================================================================================
+ GTS DESKTOP PORT - ESTADO DO PROJETO / HANDOFF
+ Atualizado: 06/12/2026 (fim da sessao)
+ Repo: https://github.com/SavioDesenvolver/gts-desktop-port  (branch main)
+ Pasta local: C:\Users\savio\Desktop\codigos\jogos\gts-port
+================================================================================
+
+Este arquivo guarda TODO o contexto da conversa e do trabalho: objetivo, prompts,
+decisoes, o que ja funciona, o que esta quebrado, comandos e proximos passos.
+Foi criado porque o computador sera desligado; sirva-se dele para retomar.
+
+--------------------------------------------------------------------------------
+1. OBJETIVO
+--------------------------------------------------------------------------------
+Portar o jogo Android "Grand Truck Simulator" (grand-truck-simulator-1-13.apk,
+Unity 4.6.8f1, Mono/Android/GLES 2.0) para um executavel nativo de Windows
+(sem emulador) e, depois, para um AppImage de Linux. Requisitos do usuario:
+
+  * EXE Windows e AppImage Linux reais, rodando nativo (nada de BlueStacks/WSA).
+  * Mapeamento de teclado configuravel e desempenho melhor.
+  * Relatorios em PT-BR.
+  * Anti-aliasing (o jogo foi feito para tela pequena de celular).
+  * Usar exatamente o instalador Unity 4.6.8f1
+    (https://beta.unity3d.com/download/UnitySetup-4.6.8.exe).
+  * "em paralelo, crie um repositorio no github usando a conta SavioDesenvolver
+    e va colocando os avancos la".
+  * Prioridade atual, nesta ordem:
+      1) deixar o jogo 100% / corrigir bugs visuais restantes;
+      2) melhorar a qualidade das texturas ("as texturas estao bugadas e quero
+         mais qualidade nas mesmas tambem");
+      3) so depois empacotar .exe + .AppImage.
+  * Corrigir os "artefatos verdes e pretos que aparecem longe, perto nao aparece".
+  * NOVO (ultimo pedido, ainda nao iniciado): modo de graficos realistas
+    (sombras mais reais, texturas mais realistas, quase um "DLSS 5" mas leve),
+    com o modo padrao = graficos originais do jogo. Nesse modo realista, os
+    espelhos dos retrovisores devem funcionar 100%.
+  * O botao W (acelerar) nao acelerava; pedido para arrumar. (ver secao 5)
+  * "em terceira pessoa fica bugado" (bug reportado com print).
+  * "a textura do posto estao bugados tambem" (bug reportado com print).
+  * "tenha costume de ir fazendo commits a cada avanco tambem".
+
+--------------------------------------------------------------------------------
+2. ESTADO ATUAL (RESUMO)
+--------------------------------------------------------------------------------
+FUNCIONA:
+  * Build nativo Windows em game\ (GTS.exe + GTS_Data), D3D11, ~120 FPS,
+    MSAA 4x, renderiza o caminhao e o mundo.
+  * Correcao dos materiais do mundo (grama, ruas, agua, skidmarks) - 12_fix_world.
+  * Teclado: W/S agora mapeados para Accel/Brake (confirmado no codigo do jogo).
+  * Repositorio GitHub publico com codigo/ferramentas/docs/screenshot.
+  * Painel "GTS Desktop.exe" (dist/) e bundle em release/GTS-Port-Windows/.
+
+BUGADO / PENDENTE:
+  * Artefatos no terreno a distancia: manchas vermelho/roxo/azul ("arco-iris"),
+    grama muito verde/chapada, faixas verde/preto nas bordas de estrada.
+  * Menu de mods/garagem: paredes sem textura (vermelho/verde chapado) e
+    "icones fantasmas" (farol, camera, buzina, engrenagem) desenhados na parede
+    em terceira pessoa. Ja existia antes das ultimas mudancas (ver gts_sr.png).
+  * Textura do "posto" (posto de gasolina) bugada - o print do usuario nao esta
+    acessivel no contexto atual; ainda nao localizamos o objeto exato.
+  * Modo de graficos realistas + espelhos 100%: nao iniciado.
+  * AppImage Linux: bloqueado (falta o player Linux do Unity 4.6.8f1).
+  * Editor Unity nao licencia (erro de certificado), entao nao da para compilar
+    shaders novos no editor; so transplante estatico de shaders compilados.
+
+ATENCAO: o experimento `10_desktop_shaders.py --ui` foi aplicado e QUEBROU os
+textos/icones do painel do showroom (caixas pretas). Foi revertido com
+`tools/_revert_ui.py` restaurando os shaders de UI originais (.gles). NAO usar
+`--ui` de novo. O estado do jogo foi restaurado ao que funcionava.
+
+--------------------------------------------------------------------------------
+3. ARQUITETURA / COMO O PORT FUNCIONA
+--------------------------------------------------------------------------------
+* APK extraido em apk/ e work/Data (work/ e apk/ sao gitignored).
+* Build nativo: tools/11_build_native.py
+    1. copia work/Data -> game/GTS_Data;
+    1b. aplica config/keymap.json (teclado) -> mainData;
+    2. troca UnityEngine.dll + Mono/ pelas versoes desktop do player;
+    3. troca "unity default resources" e "unity_builtin_extra" pelas versoes
+       desktop da instalacao Unity 4.6.8f1;
+    4. marca os arquivos serializados como BuildTarget 19 (StandaloneWindows64)
+       (struct.pack('<i',19) no offset 28);
+    5. converte texturas ETC_RGB4 (34) -> RGB24 (3) com mipmaps (07_desktopize);
+    6. troca shaders GLES por equivalentes desktop (10_desktop_shaders, modo
+       seguro, SEM --all e SEM --ui);
+    7. liga MSAA 4x nas QualitySettings (08_antialias).
+* Player usado: template license-free do Unity 4.6.8f1 em
+    C:\Users\savio\Unity46\Data\PlaybackEngines\windowsstandalonesupport\
+    Variations\win64_nondevelopment\player_win.exe
+  (nao precisa de licenca do editor).
+* Dados do jogo (assets) sao platform-agnostic (Mono), entao os mesmos arquivos
+  do Android funcionam no player desktop depois de trocar engine/shader/textura.
+* Shaders: o APK so tem shaders compilados para GLES; o player Windows nao usa.
+  Solucao: copiar o typetree do shader desktop de mesmo nome de
+  C:\Users\savio\Unity46\Data\Resources\unity_builtin_extra para o shader do
+  jogo (mesmo path id). Isso e feito por 10_desktop_shaders.py.
+
+--------------------------------------------------------------------------------
+4. CORRECAO DOS MATERIAIS DO MUNDO (tools/12_fix_world.py)
+--------------------------------------------------------------------------------
+O mapa usava "TextureBlendx3" (mistura 3 texturas por cor de vertice) e
+"WaterPlus_Mobile_Lite", que nao existem no desktop. Efeito: terreno mostrava
+cores de vertice cruas (degrade vermelho/roxo/azul). Correcao estatica:
+  * Grass0138_35_S: _MainTex <- GrassTexture, shader Normal-Diffuse, _Color branco.
+  * road_basic_*: _MainTex <- _Texture1, shader Normal-Diffuse, _Color branco.
+  * Skidmarks -> Alpha-Diffuse.
+  * WaterPlusMaterial -> Normal-Diffuse, _MainTex = water_fallback.
+Backups: sharedassets1.assets.world. Reverter: python tools/12_fix_world.py --revert.
+
+--------------------------------------------------------------------------------
+5. TECLADO / BOTAO W (RESOLVIDO NO CODIGO)
+--------------------------------------------------------------------------------
+O Assembly-UnityScript foi decompilado com ilspycmd (DOTNET_ROLL_FORWARD=LatestMajor)
+em %TEMP%\gts_decomp. O script InputManager.cs (Update) usa:
+    if (controller == "keyboard") {
+        if (Input.GetButtonDown("Accel")) botonAcelerador.OnPress(true);
+        if (Input.GetButtonUp("Accel"))   botonAcelerador.OnPress(false);
+        ...
+    }
+Ou seja, acelerar le o axis/botao "Accel". O InputManager do jogo tinha
+Accel.positiveButton = "up" e altPositiveButton = "j". Por isso W nao acelerava.
+Correcao: config/keymap.json com Accel = up + w (e Brake = down + s), aplicado
+em game/GTS_Data/mainData E em work/Data/mainData, e o build (11_build_native)
+passo 1b aplica automaticamente. Reiniciar o jogo para valer.
+Obs.: JoystickAndroidAccel tipo 2 (joystick axis) NAO usa teclado; e so para
+controle xbox360. Nao mexer nele.
+
+--------------------------------------------------------------------------------
+6. O QUE FOI INVESTIGADO SOBRE OS ARTEFATOS (pistas para continuar)
+--------------------------------------------------------------------------------
+Ja verificado:
+  * Mipmaps de GrassTexture, road_basic_*, concrete_texture01_d, AsphaltLoco,
+    texturaTerreno e guardRail: todos os niveis existem; cor media constante ->
+    mipmap NAO e a causa do arco-iris.
+  * Materiais do mundo NAO usam normal map como _MainTex.
+  * Malhas do terreno (parte*) NAO tem canal de cor de vertice (canais 0=pos,
+    1=normal, 3=uv).
+  * Lightmaps/light probes vazios; fog desligado; ambient cinza.
+  * Nao ha mesh plano grande alem de WaterSurface (m_Enabled=False) e Map.
+  * Shaders usados pelo mundo existem no unity_builtin_extra.
+  * Triangulos gigantes: Grass0138_35_S chega a 512 m2 (parte1/8/12/17),
+    concrete_texture01_d 667 m2 (parte5), texturaTerreno 430 m2 (parte12 sm11)
+    e 387 m2 (parte17 sm10). As UVs desses triangulos caem em regioes do atlas
+    (texturaTerreno 1024x1024) que sao cinza/coloridas - suspeita principal:
+    triangulo enorme esticando uma regiao pequena do atlas.
+  * texturaTerreno e um atlas de placas/faixas (1024x1024), muito colorido.
+  * RocaColorada e DirtTexture sao texturas de terra/rocha avermelhada (usadas
+    no blend original); o chao do lote pode ser terra vermelha intencional,
+    mas o degrade roxo/azul a distancia esta errado.
+  * "Shadow Material" usa Particle Multiply + Falloff/ShadowRect (cinza suave).
+  * Nao ha material com _MainTex faltando e _Texture1 presente (o fix cobriu).
+  * Fonte da "grama" atual: _MainTex = GrassTexture (512x512) esticada em
+    triangulos grandes; cor media verde. A saturacao/estilo pode ser ajustada
+    depois (modo realista).
+
+Proximos testes sugeridos (nao feitos):
+  * Trocar _MainTex de um material candidato por cor solida (color_red etc.) e
+    comparar screenshot; candidatos: Grass0138_35_S, texturaTerreno,
+    WaterPlusMaterial. Ha um helper tools/_test_colors.py (reverte com --revert).
+  * Inspecionar UVs dos triangulos gigantes (tools/_probe_bigtri_uv.py) e decidir
+    se reatribui material/UV no nivel do material (NUNCA editar level0).
+  * Verificar glow_green / luzes de semaforo / surface_chainlink_diffuse
+    (Alpha-VertexLit com alpha variavel) como causa das faixas verde/preto.
+  * Para o "posto": localizar qual material/mesh do posto usa textura errada.
+    SPFuel e apenas um spawn point; TollStation e o pedagio; o posto
+    provavelmente faz parte das malhas parte* do mapa. Pedir o print de novo ao
+    usuario (o print nao chegou no contexto).
+
+--------------------------------------------------------------------------------
+7. MENU DE MODS / GARAGEM / TERCEIRA PESSOA
+--------------------------------------------------------------------------------
+Screenshot gts_wtest.png / gts_sr.png (1366x768) mostram o caminhao no elevador
+da oficina com paredes vermelhas/verdes chapadas e icones grandes e translucidos
+na parede direita (farol, camera, buzina, engrenagem, botao ENGINE START/STOP,
+check verde). Isso e o menu de mods em 3D do jogo. Os icones fantasmas e a
+parede sem textura ja existiam antes do experimento --ui. Provavel causa:
+materiais de UI/atlas do NGUI sem shader desktop compativel ou atlas sem a
+regiao certa. Mapear para UI-Unlit-Transparent quebrou os textos (caixas pretas)
+e foi revertido. Investigar com calma: provavelmente os icones sao sprites NGUI
+em world space usando "Unlit - Transparent Colored" e o fallback desenha so o
+alpha/preto. Talvez usar Unlit-Alpha (Unlit/Transparent) em vez de
+UI-Unlit-Transparent, ou isolar apenas os materiais do painel 3D.
+
+--------------------------------------------------------------------------------
+8. MODO DE GRAFICOS REALISTAS + ESPELHOS (PEDIDO NOVO, NAO INICIADO)
+--------------------------------------------------------------------------------
+Pedido: opcao de graficos realistas (sombras melhores, texturas melhores,
+"quase DLSS 5" mas leve), mantendo o padrao = original. Nesse modo, retrovisores
+100%. Sem editor Unity licenciado, as opcoes viaveis sao:
+  * Pos-processamento externo no launcher (ex.: ReShade com SMAA/FXAA, sharpening,
+    tonemap, SSAO) para o "quase DLSS" leve; cuidado com licenca ao publicar.
+  * Melhorar texturas em tempo de build: upscale + nitidez + mipmaps (PIL/Real-ESRGAN
+    opcional, mas pesado), materiais com especular/reflexo.
+  * Sombras: o jogo e Unity 4; talvez ativar sombras por pixel nas QualitySettings
+    e/ou usar projector. Precisa testar.
+  * Espelhos: ver como o jogo implementa (camera + RenderTexture ou cubemap
+    Reflect-*). O retrovisor na cabine ja mostra o trailer em gts_probe.png;
+    no modo realista tem que ficar 100%. Investigar os materiais
+    Reflect-BumpSpec/Reflect-Diffuse e o cubemap.
+Ainda nao ha codigo disso. Proximo passo: decidir arquitetura do launcher
+(presets) e comecar pelo ReShade/AA e pelas texturas.
+
+--------------------------------------------------------------------------------
+9. GITHUB E COMMITS
+--------------------------------------------------------------------------------
+Repo: https://github.com/SavioDesenvolver/gts-desktop-port (publico, main)
+Commits importantes:
+  5f3ab33  port + ferramentas
+  f55a416  docs + docs/nativo.png + explicacao do build nativo
+  b07ee82  fix: acelera no W por padrao e conserta materiais do mundo
+           (keymap W/S, 11_build aplica keymap, 12_fix_world, bundle inclui game)
+O working tree pode ter mais alteracoes locais (ver git status). game/, work/,
+apk/, dist/, release/ sao gitignored.
+
+--------------------------------------------------------------------------------
+10. MAPA DE ARQUIVOS IMPORTANTES
+--------------------------------------------------------------------------------
+tools/11_build_native.py      build nativo completo (passo a passo)
+tools/12_fix_world.py         fix dos materiais do mundo (com --revert)
+tools/10_desktop_shaders.py   transplante de shaders; --all e --ui sao PERIGOSOS
+                              (--ui quebra textos do NGUI; ja revertido)
+tools/07_desktopize.py        ETC_RGB4 -> RGB24 com mipmaps
+tools/08_antialias.py         MSAA nas QualitySettings
+tools/04_keymap.py            ler/aplicar keymap (config/keymap.json)
+tools/_revert_ui.py           recupera shaders de UI originais dos .gles
+tools/_runshot.ps1            abre o jogo e tira screenshot (teclado fisico)
+tools/_ctl.ps1                controla jogo ja aberto (cliques/teclas/shot)
+tools/_shot_lot.ps1           abre, entra, jobs/drive e tira screenshot
+tools/_probe_*.py             diagnosticos avulsos (nao versionados)
+config/keymap.json            mapeamento de teclado (Accel=up+w, Brake=down+s)
+game/GTS_Data/                build jogavel (gitignored)
+work/Data/                    dados limpos extraidos do APK (gitignored)
+docs/BUILD.md, README.md      documentacao
+docs/nativo.png               screenshot do build nativo
+dist/GTS Desktop.exe          painel (PyInstaller)
+release/GTS-Port-Windows/     bundle portatil (exe + dados + assets + jogo)
+ESTADO_PROJETO.txt            este arquivo
+
+Backups importantes (nao apagar):
+  game/GTS_Data/*.gles        shaders originais GLES (para reverter)
+  game/GTS_Data/*.android     assets originais da build Android
+  game/GTS_Data/*.orig        mainData original
+  game/GTS_Data/sharedassets1.assets.world  pre-12_fix_world
+
+--------------------------------------------------------------------------------
+11. COMANDOS UTEIS
+--------------------------------------------------------------------------------
+# rebuild nativo completo (sobrescreve game/GTS_Data)
+python tools\11_build_native.py
+
+# reaplicar so o fix do mundo depois do build
+python tools\12_fix_world.py --data game/GTS_Data
+
+# aplicar teclado em um data dir
+python tools\04_keymap.py --data game\GTS_Data apply config\keymap.json
+
+# reverter shaders de UI se algo quebrar
+python tools\_revert_ui.py
+
+# rodar o jogo
+game\GTS.exe
+
+# screenshot/automacao
+powershell -ExecutionPolicy Bypass -File tools\_shot_lot.ps1 -Out teste -NoDrive
+
+# decompilar scripts do jogo (precisa .NET)
+$env:DOTNET_ROLL_FORWARD="LatestMajor"
+ilspycmd -p -o %TEMP%\gts_decomp work\Data\Managed\Assembly-UnityScript.dll
+
+--------------------------------------------------------------------------------
+12. AVISOS CRITICOS (LER ANTES DE MEXER)
+--------------------------------------------------------------------------------
+* NUNCA editar cenas (level0, level1...) com save_typetree: ja corrompeu o
+  level0 de 9 MB para 200 KB e o player crashou com
+  GlobalGameManager::Transfer<SafeBinaryRead>. So editar materiais/assets em
+  sharedassets*.assets. Sempre fazer backup antes.
+* NAO usar 10_desktop_shaders.py --all nem --ui: quebram textos/icones do NGUI
+  (caixas pretas). O modo seguro (padrao) e o que funciona.
+* game/ e work/ sao gitignored: o estado do jogo nao vai para o GitHub; para
+  reconstruir, use work/Data + 11_build_native + 12_fix_world + keymap.
+* O build aplica o keymap automaticamente (passo 1b), entao W/S persistem.
+* Se o jogo minimizar (160x28), o PrintWindow falha; reabra/foque a janela.
+* O fluxo de cliques do showroom e instavel: "Drive" as vezes abre a oficina
+  (caminhao no elevador) em vez de ir para a estrada. Para pegar estrada, usar
+  Jobs -> Select -> Enter -> Drive; se cair na oficina, e preciso sair.
+* Linux AppImage: precisa obter/gerar o player Linux do Unity 4.6.8f1. WSL2 e
+  Docker existem na maquina (Docker 28.1.1; distro docker-desktop parada).
+* Editor Unity: licenciamento falha (Peer certificate cannot be authenticated,
+  https://license.unity3d.com/update/start). Nao contar com o editor.
+
+--------------------------------------------------------------------------------
+13. HISTORICO DE PROMPTS DO USUARIO (resumo fiel)
+--------------------------------------------------------------------------------
+1) "Portar o jogo ... para um executavel nativo e um AppImage, com remapeamento
+   de teclado, performance, texturas melhores e anti-aliasing para telas grandes."
+2) "em paralelo, crie um repositorio no github usando a conta SavioDesenvolver e
+   va colocando os avancos la."
+3) "depois de trabalhar nessa parte de artefatos, quero que trabalhe para
+   melhorar os graficos, colocar sombras mais realistas, texturas um pouco mais
+   realistas, quase um 'dlss 5' (mas obviamente nao ser tao pesado quanto). mas
+   isso sera uma opcao de graficos realistas, o padrao sera graficos padrao, que
+   e o padrao do jogo mesmo. e nessa versao com graficos realistas, quero que os
+   espelhos do retrovisores funcione 100%. e o 'w' botao de acelerar nao esta
+   acelerando, arrume isso."
+4) "em terceira pessoa fica bugado" (com print).
+5) "quando tiver que jogar para testar tu fala para mim."
+6) "a textura do posto estao bugados tambem" (com print).
+7) "tenha costume de ir fazendo commits a cada avanco tambem."
+8) "cria um .txt com todo o contexto dos prompts, oq tu fez etc.. pq vou ter que
+   desligar meu computador, so para garantir quero ter salvo. e faca commit das
+   ultimas coisas que deram certo."
+
+--------------------------------------------------------------------------------
+14. PROXIMO PASSO RECOMENDADO AO RETOMAR
+--------------------------------------------------------------------------------
+1) Abrir o jogo e confirmar que o painel do showroom voltou a mostrar textos e
+   icones (o revert dos shaders de UI deve ter restaurado; comparar com
+   %TEMP%\gts_showroom2.png).
+2) Confirmar W acelerando (entrar na estrada, motor ligado, segurar W).
+3) Reproduzir o bug do "posto" e do terceiro pessoa com prints novos; localizar
+   materiais/meshes e corrigir como em 12_fix_world.
+4) Atacar os artefatos do terreno (triangulos grandes/UVs do atlas) com o teste
+   de cor solida.
+5) So entao comecar o modo realista + espelhos e, por ultimo, o AppImage.
+6) Manter commits pequenos a cada avanco e dar push.
+
+================================================================================
+ FIM
+================================================================================

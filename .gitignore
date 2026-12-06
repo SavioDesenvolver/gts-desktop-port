@@ -26,3 +26,9 @@ __pycache__/
 
 # one-off diagnostic helpers (not part of the toolkit)
 tools/_*
+# ...except the ones useful to resume / recover the project
+!tools/_revert_ui.py
+!tools/_runshot.ps1
+!tools/_ctl.ps1
+!tools/_shot_lot.ps1
+!tools/_test_colors.py
