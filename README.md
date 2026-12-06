@@ -2,8 +2,8 @@
 
 Ferramentas para levar o APK `grand-truck-simulator-1-13.apk` (Unity 4.6.8f1,
 Mono, Android/GLES 2.0) para Windows e Linux: remapeamento de teclado, perfis de
-desempenho, remocao do limite de FPS, extracao/conversao de assets e um painel
-grafico em `.exe`.
+desempenho, remocao do limite de FPS, extracao/conversao de assets, anti-serrilhado
+e um painel grafico em `.exe` - mais o player nativo que roda o jogo no Windows.
 
 > **Leia isto primeiro.** O *jogo* em si nao vira `.exe`/`.AppImage` apenas
 > trocando arquivos: o player e compilado por plataforma pelo Unity. Este
@@ -12,6 +12,12 @@ grafico em `.exe`.
 > (sem precisar de licenca do editor) e converte os dados Android:
 > texturas ETC_RGB4 -> RGB24 e shaders GLES -> shaders desktop embutidos.
 > Detalhes: [docs/BUILD.md](docs/BUILD.md).
+
+![Jogo rodando nativo](docs/nativo.png)
+
+*O jogo rodando em `game/GTS.exe` (player Unity 4.6.8f1 x64, D3D11, 1366x768).
+O overlay do canto e do MSI Afterburner; o texto e o caminhao sao renderizados
+pelo player nativo, com as texturas convertidas do APK.*
 
 ![Painel de controle](docs/screenshot.png)
 
@@ -42,6 +48,29 @@ zip de 131 MB).
 
 O painel e reversivel: todo patch e gravado em `mainData`/DLL com backup
 `.orig`, e "Restaurar padrao" devolve o estado do APK.
+
+---
+
+## Como o player nativo e montado
+
+O Unity separa dados (`GTS_Data/`) de player (`GTS.exe`). O APK traz os dados e
+as DLLs CIL (independentes de plataforma), mas o player dele e ARM/Android. A
+instalacao do Unity 4.6.8f1 inclui o **mesmo** player x64 que qualquer build
+Windows usaria, em `Data/PlaybackEngines/windowsstandalonesupport/` - e esse
+binario nao precisa de licenca do editor.
+
+`tools/11_build_native.py` junta as duas metades:
+
+1. copia `work/Data` para `game/GTS_Data`;
+2. troca `Managed/UnityEngine.dll` e `Mono/` pelos do template desktop;
+3. troca `unity default resources` e `unity_builtin_extra`;
+4. reescreve o build target de Android (13) para StandaloneWindows64 (19);
+5. converte as 85 texturas `ETC_RGB4` para `RGB24` com mipmaps;
+6. transplanta shaders GLES por equivalentes desktop ja compilados;
+7. liga MSAA 4x nas QualitySettings.
+
+O passo a passo, os detalhes de header e as limitacoes estao em
+[docs/BUILD.md](docs/BUILD.md).
 
 ---
 
