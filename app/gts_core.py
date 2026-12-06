@@ -332,8 +332,8 @@ def launch_game() -> tuple[int, str]:
     exe = game_exe()
     if not exe:
         return 1, ("Nenhum executavel do jogo encontrado.\n"
-                   "Coloque o build do Unity em  <pasta do toolkit>/game/  "
-                   "ou use  build/win64/.")
+                   "Rode  python tools\\11_build_native.py  para montar  game\\GTS.exe,\n"
+                   "ou aponte o painel para a pasta do jogo.")
     import subprocess
     subprocess.Popen([exe], cwd=os.path.dirname(exe))
     return 0, f"Jogo iniciado: {exe}"

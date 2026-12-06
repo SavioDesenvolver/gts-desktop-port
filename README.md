@@ -22,8 +22,9 @@ pelo player nativo, com as texturas convertidas do APK.*
 ![Painel de controle](docs/screenshot.png)
 
 O painel roda como `dist/GTS Desktop.exe` (66 MB, nao precisa de Python no PC)
-ou como bundle portatil em `release/GTS-Port-Windows/` (exe + dados + assets,
-zip de 131 MB).
+e o bundle portatil `release/GTS-Port-Windows/` inclui o painel, os dados do APK,
+os assets exportados e - quando o build nativo existe - o proprio jogo
+(`game/GTS.exe` + `GTS_Data`).
 
 ---
 

@@ -7,11 +7,13 @@
 #   release\GTS-Port-Windows-<ver>.zip   same thing, zipped
 #
 # The folder contains the control panel (exe), the game data it patches, the
-# extracted desktop assets and the docs.  It does not contain a game player:
-# that is a Unity 4.6.8f1 build (see docs/BUILD.md).
+# extracted desktop assets and the docs.  If  game\GTS.exe  exists (i.e. the
+# native build was made by tools\11_build_native.py), the playable game is
+# included too; use -SkipGame to build a toolkit-only bundle.
 
 param(
-    [string]$Version = "1.0"
+    [string]$Version = "1.0",
+    [switch]$SkipGame
 )
 
 $ErrorActionPreference = "Stop"
@@ -41,6 +43,12 @@ robocopy (Join-Path $root "config") (Join-Path $out "config") /E /NFL /NDL /NJH 
 if (Test-Path (Join-Path $root "desktop\Assets\Extracted")) {
     Write-Host "[*] copiando assets exportados"
     robocopy (Join-Path $root "desktop\Assets\Extracted") (Join-Path $out "assets") /E /NFL /NDL /NJH /NJS /NP | Out-Null
+}
+
+$game = Join-Path $root "game"
+if (-not $SkipGame -and (Test-Path (Join-Path $game "GTS.exe"))) {
+    Write-Host "[*] copiando o jogo nativo (GTS.exe + GTS_Data)"
+    robocopy $game (Join-Path $out "game") /E /XF *.log /NFL /NDL /NJH /NJS /NP | Out-Null
 }
 
 foreach ($doc in @("README.md", "docs")) {

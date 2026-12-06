@@ -28,6 +28,7 @@ import os
 import shutil
 import struct
 import sys
+import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -116,6 +117,12 @@ def main() -> int:
     print(f"[1/7] copiando dados de {args.data} ...")
     n = copy_data(args.data, out_data)
     print(f"      {n} arquivos")
+
+    print("[1b/7] aplicando mapa de teclado (config/keymap.json) ...")
+    km = _load_tool("04_keymap.py")
+    km.cmd_apply(types.SimpleNamespace(
+        data=out_data, file=os.path.join(ROOT, "config", "keymap.json"),
+        dry_run=False))
 
     print("[2/7] aplicando UnityEngine.dll e Mono desktop ...")
     shutil.copy2(os.path.join(tpl, "Data", "Managed", "UnityEngine.dll"),
