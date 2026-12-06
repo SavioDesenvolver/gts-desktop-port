@@ -1,0 +1,4 @@
+UnityPy>=1.25
+Pillow>=10
+dnfile>=0.15
+pyinstaller>=6.0

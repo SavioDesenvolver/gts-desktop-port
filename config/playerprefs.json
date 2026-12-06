@@ -1,0 +1,32 @@
+{
+  "_comment": "Seed these before first launch. isKeyboard=1 forces keyboard mode; Direccion=volante makes LevelManager enable the keyboard InputManager branch; limitedFPS=0 removes the 25 fps cap (pair with 06_patch_fps.py).",
+  "int": {
+    "isKeyboard": 1,
+    "notFirstBoot": 1,
+    "nativeWidth": 1920,
+    "nativeHeight": 1080,
+    "ResoUserSaved": 1,
+    "limitedFPS": 0,
+    "trafficOn": 1,
+    "fogOn": 1,
+    "lightsOn": 2,
+    "projectorsOn": 0,
+    "vegetationOn": 1,
+    "music": 1,
+    "pcVersion": 0
+  },
+  "string": {
+    "Direccion": "volante",
+    "CamCockpitControl": "swipe",
+    "textures": "Hi",
+    "resolution": "Hi",
+    "shadows": "on",
+    "language": "Portuguese"
+  },
+  "float": {
+    "sensivityArrows": 0.5,
+    "sensivityVolante": 0.5,
+    "sensivityJoystick": 0.5,
+    "sensivityTilt": 0.5
+  }
+}

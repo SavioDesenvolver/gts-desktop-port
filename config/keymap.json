@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "note": "Edit the key names then run: python tools/04_keymap.py apply. Valid names: a-z, 0-9, space, return, escape, tab, left shift, left ctrl, left alt, up/down/left/right, f1-f12, mouse 0-6, joystick button 0-19. Leave a slot out to clear it.",
+  "bindings": {
+    "JoystickSteering": {
+      "type": "joystick_axis",
+      "used_by_game": false
+    },
+    "JoystickAndroidAccel": {
+      "type": "joystick_axis",
+      "used_by_game": false,
+      "positive": "up",
+      "alt_positive": "w"
+    },
+    "JoystickAndroidBrake": {
+      "type": "joystick_axis",
+      "used_by_game": false,
+      "positive": "down",
+      "alt_positive": "s"
+    },
+    "SteeringLeft": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "left",
+      "alt_positive": "a"
+    },
+    "SteeringRight": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "right",
+      "alt_positive": "d"
+    },
+    "Engine": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "e",
+      "alt_positive": "joystick button 8"
+    },
+    "Mouse X": {
+      "type": "mouse_move",
+      "used_by_game": false
+    },
+    "Mouse Y": {
+      "type": "mouse_move",
+      "used_by_game": false
+    },
+    "Mouse ScrollWheel": {
+      "type": "mouse_move",
+      "used_by_game": false
+    },
+    "Reverse": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "r",
+      "alt_positive": "joystick button 4"
+    },
+    "Jobs": {
+      "type": "button",
+      "used_by_game": true
+    },
+    "Map": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "m",
+      "alt_positive": "joystick button 0"
+    },
+    "Horn": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "h",
+      "alt_positive": "joystick button 2"
+    },
+    "Cam": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "c",
+      "alt_positive": "joystick button 9"
+    },
+    "Lights": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "l",
+      "alt_positive": "joystick button 3"
+    },
+    "Submit": {
+      "type": "button",
+      "used_by_game": true,
+      "alt_positive": "joystick button 0"
+    },
+    "HighBeam": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "k",
+      "alt_positive": "joystick button 5"
+    },
+    "Cancel": {
+      "type": "button",
+      "used_by_game": true
+    },
+    "Vertical": {
+      "type": "joystick_axis",
+      "used_by_game": false
+    },
+    "Trailer": {
+      "type": "button",
+      "used_by_game": true,
+      "alt_positive": "joystick button 10",
+      "negative": "t"
+    },
+    "Cruise Control": {
+      "type": "button",
+      "used_by_game": true,
+      "alt_positive": "joystick button 1",
+      "negative": "x"
+    },
+    "Accel": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "up",
+      "alt_positive": "w"
+    },
+    "Brake": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "down",
+      "alt_positive": "s"
+    },
+    "Pause": {
+      "type": "button",
+      "used_by_game": true,
+      "positive": "p",
+      "alt_positive": "joystick button 12"
+    },
+    "JoystickPCAccel": {
+      "type": "joystick_axis",
+      "used_by_game": false,
+      "positive": "p",
+      "alt_positive": "joystick button 12"
+    },
+    "JoystickPCBrake": {
+      "type": "joystick_axis",
+      "used_by_game": false,
+      "positive": "p",
+      "alt_positive": "joystick button 12"
+    },
+    "CamSwipePCX": {
+      "type": "joystick_axis",
+      "used_by_game": false,
+      "positive": "p",
+      "alt_positive": "joystick button 12"
+    },
+    "CamSwipePCY": {
+      "type": "joystick_axis",
+      "used_by_game": false,
+      "positive": "p",
+      "alt_positive": "joystick button 12"
+    },
+    "CamSwipeAndroidX": {
+      "type": "joystick_axis",
+      "used_by_game": false,
+      "positive": "p",
+      "alt_positive": "joystick button 12"
+    },
+    "CamSwipeAndroidY": {
+      "type": "joystick_axis",
+      "used_by_game": false,
+      "positive": "p",
+      "alt_positive": "joystick button 12"
+    },
+    "Horizontal": {
+      "type": "joystick_axis",
+      "used_by_game": false
+    }
+  }
+}
