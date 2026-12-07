@@ -1,202 +1,330 @@
-# Grand Truck Simulator - toolkit de port para desktop
+# Grand Truck Simulator — port nativo para Windows e Linux
 
-Ferramentas para levar o APK `grand-truck-simulator-1-13.apk` (Unity 4.6.8f1,
-Mono, Android/GLES 2.0) para Windows e Linux: remapeamento de teclado, perfis de
-desempenho, remocao do limite de FPS, extracao/conversao de assets, anti-serrilhado
-e um painel grafico em `.exe` - mais o player nativo que roda o jogo no Windows.
+**Status: em desenvolvimento ativo** — última atualização: 07/12/2026
 
-> **Leia isto primeiro.** O *jogo* em si nao vira `.exe`/`.AppImage` apenas
-> trocando arquivos: o player e compilado por plataforma pelo Unity. Este
-> repositorio monta um **player Windows nativo real** usando o modelo
-> `PlaybackEngines/windowsstandalonesupport` do proprio Unity 4.6.8f1
-> (sem precisar de licenca do editor) e converte os dados Android:
-> texturas ETC_RGB4 -> RGB24 e shaders GLES -> shaders desktop embutidos.
-> Detalhes: [docs/BUILD.md](docs/BUILD.md).
+[![status](https://img.shields.io/badge/status-em%20desenvolvimento-orange)](#-status-do-projeto)
+[![unity](https://img.shields.io/badge/Unity-4.6.8f1-black)](https://unity.com)
+[![windows](https://img.shields.io/badge/Windows-x64%20nativo-2ea44f)](#-baixar)
+[![linux](https://img.shields.io/badge/Linux-AppImage%20em%20constru%C3%A7%C3%A3o-yellow)](#-baixar)
+[![licença](https://img.shields.io/badge/c%C3%B3digo-MIT-blue)](LICENSE)
+
+Este repositório leva o APK `grand-truck-simulator-1-13.apk`
+(Unity **4.6.8f1**, Mono, Android/GLES 2.0) para **desktop nativo** — sem
+BlueStacks, WSA ou qualquer emulador. O jogo roda no player Unity x64 do
+Windows com D3D11, com as texturas, shaders e materiais convertidos do Android.
+
+Além do port, o repositório traz o **toolkit** que faz a conversão: remapeamento
+de teclado, perfis de qualidade, remoção do limite de FPS, MSAA, extração e
+exportação de assets, correção de materiais quebrados e um painel gráfico em
+`.exe`.
 
 ![Jogo rodando nativo](docs/nativo.png)
 
-*O jogo rodando em `game/GTS.exe` (player Unity 4.6.8f1 x64, D3D11, 1366x768).
-O overlay do canto e do MSI Afterburner; o texto e o caminhao sao renderizados
-pelo player nativo, com as texturas convertidas do APK.*
+*O jogo rodando em `game/GTS.exe` — player Unity 4.6.8f1 x64, D3D11, 1366×768.
+O overlay do canto é do MSI Afterburner; texto e caminhão são renderizados pelo
+player nativo, com as texturas convertidas do APK.*
 
 ![Painel de controle](docs/screenshot.png)
 
-O painel roda como `dist/GTS Desktop.exe` (66 MB, nao precisa de Python no PC)
-e o bundle portatil `release/GTS-Port-Windows/` inclui o painel, os dados do APK,
-os assets exportados e - quando o build nativo existe - o proprio jogo
-(`game/GTS.exe` + `GTS_Data`).
-
 ---
 
-## O que funciona hoje (testado neste APK)
+## 🚦 Status do projeto
 
-| Recurso | Estado | Evidencia |
+O port **funciona e é jogável**, mas ainda tem pontas soltas — é um projeto em
+desenvolvimento, não um lançamento. O que está pronto e o que falta:
+
+| Área | Estado | Observação |
 |---|---|---|
-| Extrair o APK e remontar os `.splitN` | OK | 4 arquivos remontados, `fileSize` do header confere byte a byte |
-| Inventario de assets | OK | 275 arquivos serializados, 0 erros de leitura |
-| Exportar texturas (inclui ETC1) | OK | 146 `Texture2D` -> 143 PNG (85 eram ETC_RGB4) |
-| Exportar malhas | OK | 376 meshes -> OBJ |
-| Remapear teclado | OK | 31 eixos editados dentro do `mainData` (escrita + releitura) |
-| Perfis de qualidade | OK | `pixelLightCount` 50 -> 4/8/16 conforme perfil |
-| Remover limite de FPS | OK | IL `25/32` -> alvo escolhido no `Assembly-UnityScript.dll` |
-| PlayerPrefs de desktop | OK | modo teclado, sem cap, resolucao |
-| Painel grafico `.exe` | OK | `dist/GTS Desktop.exe` (PyInstaller, sem Python no PC) |
-| **Player nativo Windows** | **OK** | `game/GTS.exe` (player 4.6.8f1 x64) roda o jogo com texturas |
-| Texturas Android no D3D | OK | 85 texturas ETC_RGB4 -> RGB24 com mipmaps |
-| Shaders GLES no D3D | OK (3D) | shaders desktop do `unity_builtin_extra` para Mobile/Alpha/particulas |
-| Anti-serrilhado | OK | MSAA 2x/4x/8x nas `QualitySettings` (aba Desempenho) |
-| Linux AppImage | PENDENTE | precisa compilar os shaders no Unity/GL do Linux |
+| Player Windows nativo (`GTS.exe`) | ✅ pronto | Unity 4.6.8f1 x64, D3D11, ~120 FPS numa GTX 1060 |
+| Texturas Android (`ETC_RGB4`) no D3D | ✅ pronto | 85 texturas convertidas para RGB24 com mipmaps |
+| Shaders GLES → desktop | ✅ pronto | mapeamento seguro para os shaders que a cena usa |
+| Teclado (W acelera, setas, C/E/H/L/K/M/P/T/X) | ✅ pronto | mapa configurável em `config/keymap.json` |
+| Anti-aliasing (MSAA 2x/4x/8x) | ✅ pronto | aba **Desempenho** do painel |
+| Correção de materiais do mundo | ✅ pronto | grama, 6 asfalto, skidmarks, água |
+| Correção de alfa (folhagem/vidro) | ✅ pronto | arco de árvores e vidro do caminhão |
+| Algumas texturas ainda erradas (posto, 3ª pessoa) | 🚧 em andamento | mapeando material por material |
+| Modo gráfico realista (opcional) | 🚧 planejado | padrão continua o visual original |
+| Retrovisores no modo realista | 🚧 planejado | só depois do modo realista |
+| AppImage Linux jogável | 🚧 em construção | precisa de player Linux (ver [limitações](#-limitações-conhecidas)) |
 
-O painel e reversivel: todo patch e gravado em `mainData`/DLL com backup
-`.orig`, e "Restaurar padrao" devolve o estado do APK.
+A escuridão em certas capturas **não é bug**: o save do jogo estava de noite. O
+`SunManager` guarda o ângulo do sol em `PlayerPrefs` (`degrees`).
 
 ---
 
-## Como o player nativo e montado
+## 📦 Baixar
 
-O Unity separa dados (`GTS_Data/`) de player (`GTS.exe`). O APK traz os dados e
-as DLLs CIL (independentes de plataforma), mas o player dele e ARM/Android. A
-instalacao do Unity 4.6.8f1 inclui o **mesmo** player x64 que qualquer build
-Windows usaria, em `Data/PlaybackEngines/windowsstandalonesupport/` - e esse
-binario nao precisa de licenca do editor.
+Os binários ficam na aba **[Releases](../../releases)**:
+
+| Arquivo | O que é | Estado |
+|---|---|---|
+| `GTS-Desktop.exe` | painel gráfico (controles, desempenho, ferramentas) | ✅ |
+| `GTS-Port-Toolkit-<versão>.zip` | painel + scripts + config + docs | ✅ |
+| `GTS-Port-<versão>-x86_64.AppImage` | painel para Linux | 🚧 |
+| `gts-port-<versão>-source.zip` | código-fonte da release | ✅ |
+
+> **Por que o build jogável não está publicado?**
+> Os arquivos `GTS_Data/` são os **assets originais do jogo**, que é pago e
+> pertence à Pulsar. Publicá-los aqui seria redistribuir o jogo. O que este
+> repositório distribui é a **ferramenta** que monta o port a partir da sua
+> própria cópia do APK — o processo leva poucos minutos e está descrito abaixo.
+> Se você tem o APK, o resultado é idêntico.
+
+### Requisitos para jogar (Windows)
+
+- Windows 10/11 x64
+- GPU com DirectX 11
+- O APK original `grand-truck-simulator-1-13.apk`
+
+### Requisitos para montar o port
+
+- Python 3.10+ com `UnityPy`, `Pillow`, `dnfile` (e `pyinstaller` para o `.exe`)
+- Unity **4.6.8f1** instalado — instalador oficial:
+  <https://beta.unity3d.com/download/UnitySetup-4.6.8.exe>
+  (o port usa só o *player* x64 do template; não precisa de licença de editor)
+
+---
+
+## 🚀 Montar o port do zero (5 passos)
+
+```powershell
+git clone https://github.com/SavioDesenvolver/gts-desktop-port
+cd gts-desktop-port
+
+# 1. extrai o APK (aponte para a sua cópia) e monta o inventário
+python tools\01_extract.py --apk "C:\caminho\grand-truck-simulator-1-13.apk"
+python tools\02_inventory.py
+
+# 2. perfil de qualidade + teclado + sem cap de FPS
+python tools\05_tune.py --profile balanced
+python tools\04_keymap.py apply config\keymap.json
+python tools\06_patch_fps.py --dll work\Data\Managed\Assembly-UnityScript.dll --fps 120
+
+# 3. monta o player nativo em game\  (exige Unity 4.6.8f1 em C:\Users\<voce>\Unity46)
+python tools\11_build_native.py --aa 4
+
+# 4. joga
+game\GTS.exe
+```
+
+O `11_build_native.py` já aplica, em sequência: teclado, DLLs/Mono desktop,
+recursos internos do Unity, troca do *build target* Android (13) →
+StandaloneWindows64 (19), conversão de texturas ETC_RGB4 → RGB24, mapeamento de
+shaders, correção dos materiais do mundo (`12_fix_world.py`) e das texturas com
+alfa (`13_fix_alpha_mats.py`). Um comando só, resultado reprodutível.
+
+Detalhes de header, offsets e limitações: [docs/BUILD.md](docs/BUILD.md).
+
+---
+
+## 🛠️ Como você mesmo pode fazer as mudanças
+
+Todo o port é feito por scripts Python que leem e gravam os arquivos serializados
+do Unity com **UnityPy**. Não existe projeto Unity, não precisa do editor
+licenciado: você edita os dados, roda o build e testa. Guia completo com receitas:
+**[docs/MODDING.md](docs/MODDING.md)**. Resumo:
+
+### Trocar teclas
+
+O mapa fica em `config/keymap.json`. Depois de editar:
+
+```powershell
+python tools\04_keymap.py apply config\keymap.json
+python tools\04_keymap.py show         # confere o que ficou gravado
+python tools\11_build_native.py        # reaplica no build do jogo
+```
+
+Formato: `"Ação": {"positive": "tecla", "alt": "tecla alternativa"}`. O passo
+`1b` do build reaplica o arquivo automaticamente, então a mudança não se perde.
+
+### Corrigir/ajustar uma textura
+
+1. Descubra qual material usa a textura:
+
+   ```powershell
+   python tools\03_export_assets.py --types textures
+   python tools\13_fix_alpha_mats.py --show   # acha material opaco com textura alfa
+   ```
+
+2. Edite o PNG em `desktop\Assets\Extracted\Textures\`.
+
+3. Reimporte com o script de materiais (padrão em `tools\12_fix_world.py`:
+   troca de shader + `_MainTex`) — ou grave a textura de volta com UnityPy.
+
+### Consertar um material quebrado
+
+Os erros visuais quase sempre são **material com shader errado para o tipo de
+textura**, não a textura em si. O padrão usado no projeto:
+
+| Situação | Shader |
+|---|---|
+| Textura opaca normal | `Normal-Diffuse` |
+| Textura com alfa e recorte (folhagem, cerca) | `AlphaTest-Diffuse` |
+| Textura com transparência real (vidro, fumaça) | `Alpha-VertexLit` ou `Alpha-Diffuse` |
+| Decalque no chão (marcas de pneu) | `Alpha-Diffuse` |
+
+```powershell
+python tools\12_fix_world.py --show      # lista o que será corrigido
+python tools\13_fix_alpha_mats.py --show # materiais opacos com textura transparente
+python tools\12_fix_world.py --data game\GTS_Data
+python tools\13_fix_alpha_mats.py --data game\GTS_Data
+```
+
+Cada script cria backup (`.world`, `.alpha`) e aceita `--revert`.
+
+### Mudar FPS, luzes, sombras e MSAA
+
+```powershell
+python tools\05_tune.py --profile performance    # 4 luzes, sombras curtas
+python tools\05_tune.py --profile quality        # 16 luzes, sombras longas
+python tools\08_antialias.py --samples 8         # MSAA 8x no build já montado
+python tools\06_patch_fps.py --fps 144           # remove o cap de 25/32 FPS
+```
+
+### Mexer no painel gráfico
+
+- `app/gts_gui.py` — interface Tk (4 abas: Controles, Desempenho, Ferramentas, Registro)
+- `app/gts_core.py` — operações; chama os scripts de `tools/` por nome
+- `app/build_exe.py` — empacota com PyInstaller em `dist\GTS Desktop.exe`
+
+Para adicionar um botão novo: crie a ação em `gts_core.py` e chame no `gts_gui.py`.
+Para publicar: `powershell -File packaging\windows\make_bundle.ps1`.
+
+### Criar um script de correção novo
+
+Copie a estrutura de `tools/12_fix_world.py`:
+
+```python
+from lib_unity4 import assert_game_closed, save_serialized
+
+def run(data_dir, dry_run=False):
+    ...
+    assert_game_closed()          # nunca grave com o jogo aberto
+    save_serialized(sf, original) # gravação atômica
+```
+
+Depois encaixe no `11_build_native.py` (passo `7/9` ou `8/9`) para que o fix
+entre em todo build.
+
+### Regras de ouro (aprendidas na dor)
+
+- **Nunca** grave assets com o `GTS.exe` aberto: o arquivo fica em uso e a
+  gravação trunca (já aconteceu — `sharedassets1.assets` caiu para 4 KB e o jogo
+  ficou magenta). Os scripts agora abortam e gravam de forma atômica.
+- Sempre faça backup antes (`.orig`, `.world`, `.alpha`) — é o que o botão
+  **Restaurar padrão** usa.
+- **Não** edite cenas (`level0`, `level1`…) com `save_typetree`: quebra o arquivo.
+  Corrija materiais em `sharedassets*.assets`.
+- **Não** use `10_desktop_shaders.py --all` nem `--ui`: o `--ui` quebra textos e
+  ícones do NGUI (caixas pretas). O modo seguro é o padrão.
+- `Shader Unsupported: ''` no `player.log` = ponteiro de shader inválido **ou**
+  asset truncado. Confira o tamanho do `sharedassets1.assets` (~77 MB).
+
+---
+
+## 🧱 Como o port funciona (resumo técnico)
+
+O Unity separa **dados** (`GTS_Data/`) de **player** (`GTS.exe`). O APK traz os
+dados e as DLLs CIL (independentes de plataforma), mas o player dele é ARM. A
+instalação do Unity 4.6.8f1 inclui o player x64 em
+`Data/PlaybackEngines/windowsstandalonesupport/` — e esse binário não exige
+licença de editor.
 
 `tools/11_build_native.py` junta as duas metades:
 
-1. copia `work/Data` para `game/GTS_Data`;
-2. troca `Managed/UnityEngine.dll` e `Mono/` pelos do template desktop;
-3. troca `unity default resources` e `unity_builtin_extra`;
-4. reescreve o build target de Android (13) para StandaloneWindows64 (19);
-5. converte as 85 texturas `ETC_RGB4` para `RGB24` com mipmaps;
-6. transplanta shaders GLES por equivalentes desktop ja compilados;
-7. liga MSAA 4x nas QualitySettings.
-
-O passo a passo, os detalhes de header e as limitacoes estao em
-[docs/BUILD.md](docs/BUILD.md).
-
----
-
-## Uso rapido
-
-```powershell
-# 1. pipeline completo (extrai, inventaria, aplica perfil, exporta assets)
-python make.py
-
-# 2. monta o player nativo em game\ (exige Unity 4.6.8f1 instalado)
-python tools\11_build_native.py --aa 4
-
-# 3. painel grafico
-python app\gts_gui.py
-
-# 4. gerar o executavel do painel
-python app\build_exe.py        # -> dist\GTS Desktop.exe
-```
-
-O painel abre em 4 abas:
-
-- **Controles** - clique numa caixa e pressione a tecla; conflito entre acoes e
-  avisado antes de gravar; salva/carrega layout em `.json`.
-- **Desempenho** - Qualidade / Equilibrado / Desempenho / Maximo FPS, alvo de
-  FPS, **MSAA (desligado/2x/4x/8x)** e gravacao dos PlayerPrefs.
-- **Ferramentas** - extrair APK, inventario, exportar texturas/malhas/tudo,
-  restaurar original, iniciar o jogo (se houver build em `game/`).
-- **Registro** - saida de cada ferramenta.
-
-### Linha de comando
-
-```powershell
-python tools\01_extract.py                       # APK -> work\Data
-python tools\02_inventory.py                     # -> config\asset_inventory.json
-python tools\03_export_assets.py --types textures,meshes
-python tools\04_keymap.py show                   # teclas atuais
-python tools\04_keymap.py set "Horn=space" "Cam=v"
-python tools\04_keymap.py apply config\keymap.json
-python tools\05_tune.py --profile performance
-python tools\05_tune.py --show
-python tools\06_patch_fps.py --dll work\Data\Managed\Assembly-UnityScript.dll --fps 120
-python tools\07_desktopize.py --data game\GTS_Data        # texturas ETC -> RGB
-python tools\08_antialias.py --samples 8                  # MSAA
-python tools\10_desktop_shaders.py --show                 # mapeamento de shaders
-python tools\11_build_native.py --aa 4                    # monta game\GTS.exe
-python tools\09_seed_prefs.py                    # grava HKCU\Software\Pulsar\...
-python tools\04_keymap.py reset                  # desfaz tudo no mainData
-```
-
-### Estado atual de `work/Data`
-
-O pipeline ja foi executado: perfil **Equilibrado** (luzes 50 -> 8, sombras
-120 m) e cap de FPS **25/32 -> 120** aplicados aos dados. Os arquivos originais
-estao em `mainData.orig` e `Assembly-UnityScript.dll.orig`; "Restaurar padrao"
-no painel volta ao estado do APK.
-
-### Empacotar
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\make_bundle.ps1
-# release\GTS-Port-Windows\            pasta portatil
-# release\GTS-Port-Windows-1.0.zip    pronto para copiar
-```
-
-No Linux (mesmo codigo, build feito la): `./packaging/linux/build_appimage.sh`.
+1. copia `work/Data` → `game/GTS_Data`;
+2. aplica o mapa de teclado;
+3. troca `Managed/UnityEngine.dll` e `Mono/` pelos do template desktop;
+4. troca `unity default resources` e `unity_builtin_extra`;
+5. reescreve o *build target* Android (13) → StandaloneWindows64 (19);
+6. converte as texturas `ETC_RGB4` → `RGB24` com mipmaps;
+7. transpõe shaders GLES por equivalentes desktop já compilados;
+8. corrige materiais do mundo e texturas com alfa;
+9. liga MSAA (2x/4x/8x).
 
 ---
 
-## O que o jogo e (medido, nao suposto)
-
-- Unity **4.6.8f1**, backend Mono, alvo Android, `gles_mode=0` (GLES 2.0).
-- 275 arquivos serializados; cenas na ordem: `SplashScreen` -> `level1` ->
-  `Menu` -> `Repair`.
-- 12.306 `GameObject`, 5.195 `MeshRenderer`, 376 malhas, 146 texturas, 100
-  `AudioClip`, 34 shaders, 691 `MonoScript`.
-- Texturas: **85 em ETC_RGB4** (formato so de GPU movel), 45 RGBA4444, 9 ARGB32,
-  5 RGBA32, 1 RGB565, 1 Alpha8.
-- `QualitySettings`: 3 niveis (`VToLow`, `VToMed`, `VToHi`), todos com
-  **`pixelLightCount = 50`** - caro em qualquer GPU de desktop.
-- `MenuManager` forca `Application.targetFrameRate = 25` (com `limitedFPS=1`) ou
-  `32`; o modo multiplayer usa 60.
-- O jogo **ja tem** um esquema de teclado completo no `InputManager`
-  (`Accel`=up/w, `Brake`=down/s, setas/A-D, `Engine`=e, `Horn`=h, `Cam`=c,
-  `Lights`=l, `HighBeam`=k, `Map`=m, `Pause`=p, `Trailer`=t, `Cruise Control`=x)
-  e um flag `pcVersion` que desliga os controles de toque.
-
-## Estrutura
+## 📁 Estrutura
 
 ```
 gts-port/
-  make.py                  pipeline completo
+  make.py                      pipeline completo
   app/
-    gts_core.py            operacoes (carrega os tools por nome)
-    gts_gui.py             painel Tk
-    build_exe.py           PyInstaller -> dist/GTS Desktop.exe
-    gts.ico                icone gerado
+    gts_gui.py                 painel Tk
+    gts_core.py                operações (carrega os tools por nome)
+    build_exe.py               PyInstaller -> dist/GTS Desktop.exe
   tools/
-    01_extract.py          APK -> work/Data (remonta .splitN + checa header)
-    02_inventory.py        inventario JSON de assets
-    03_export_assets.py    texturas->PNG, malhas->OBJ, audio, texto
-    04_keymap.py           ler/gravar os 31 eixos do InputManager
-    05_tune.py             QualitySettings + PlayerSettings + PlayerPrefs
-    06_patch_fps.py        patch de IL no cap de FPS
-    07_desktopize.py       ETC_RGB4 -> RGB24 (texturas) com backup
-    08_antialias.py        MSAA 0/2/4/8 nas QualitySettings
-    09_seed_prefs.py       PlayerPrefs (registro no Windows, ~/.config no Linux)
-    10_desktop_shaders.py  shaders GLES -> shaders desktop do Unity
-    11_build_native.py     monta game/ (player x64 + dados convertidos)
-    lib_unity4.py          helpers UnityPy compartilhados
-  config/                  keymap.json, playerprefs.json, asset_inventory.json
-  work/Data/               dados do jogo (gerado)
-  desktop/Assets/          Extracted (assets convertidos) + scripts do build
-  packaging/windows/       bundle portatil + zip
-  packaging/linux/         AppImage
-  docs/BUILD.md            o passo que exige Unity 4.6.8f1
+    01_extract.py              APK -> work/Data (remonta .splitN, confere header)
+    02_inventory.py            inventário JSON de assets
+    03_export_assets.py        texturas -> PNG, malhas -> OBJ, áudio, texto
+    04_keymap.py               lê/grava os 31 eixos do InputManager
+    05_tune.py                 QualitySettings + PlayerSettings + PlayerPrefs
+    06_patch_fps.py            patch de IL no cap de FPS
+    07_desktopize.py           ETC_RGB4 -> RGB24 com mipmaps
+    08_antialias.py            MSAA nas QualitySettings
+    09_seed_prefs.py           PlayerPrefs de desktop
+    10_desktop_shaders.py      mapeamento de shaders (modo seguro)
+    11_build_native.py         monta game/ (player x64 + dados convertidos)
+    12_fix_world.py            corrige materiais do mundo
+    13_fix_alpha_mats.py       texturas com alfa em shader opaco
+    lib_unity4.py              helpers UnityPy compartilhados
+  config/                      keymap.json, playerprefs.json, asset_inventory.json
+  packaging/windows/           bundle portátil + zip
+  packaging/linux/             AppImage
+  docs/BUILD.md                o passo do player/Unity, em detalhe
+  docs/MODDING.md              receitas para alterar o port
 ```
 
-## Requisitos
+`apk/`, `work/`, `game/`, `dist/` e `release/` são gerados e **não** vão para o
+Git (veja `.gitignore`).
 
-- Python 3.10+ com `UnityPy`, `Pillow`, `dnfile` (e `pyinstaller` para o exe).
-- O APK original (nao esta versionado).
-- Para gerar o player: Unity **4.6.8f1** (ver docs/BUILD.md).
+---
 
-## Licenca / escopo
+## 📚 Documentação
 
-Codigo de ferramenta apenas. Os assets e a logica do jogo pertencem aos seus
-donos (Pulsar); este repositorio nao distribui o jogo, so manipula uma copia
-local que voce fornece.
+- [docs/BUILD.md](docs/BUILD.md) — build nativo passo a passo, headers, offsets
+- [docs/MODDING.md](docs/MODDING.md) — como alterar teclas, texturas, shaders,
+  materiais, FPS e o painel
+- [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md) — notas da release atual
+
+---
+
+## ⚠️ Limitações conhecidas
+
+- **AppImage jogável**: o Unity 4.6 não tem player Linux. O caminho realista é
+  empacotar o build Windows + Wine dentro do AppImage (compatibilidade, não
+  emulação). O script está em `packaging/linux/build_appimage.sh` com esse modo
+  experimental (`GTS_WITH_GAME=1`); ainda não há binário publicado.
+- **Algumas texturas ainda erradas** (posto de combustível, visão em terceira
+  pessoa). São materiais específicos, sendo corrigidos um a um.
+- **Avisos não fatais** no `player.log`: `Unlit/Transparent*` do NGUI,
+  fallbacks `Reflective/*`, `AndroidJavaClass`/`Facebook` e Unity Ads. Nenhum
+  afeta o jogo.
+- **Retrovisores** e **modo realista** ainda não implementados.
+- Sem suporte a multiplayer (depende dos serviços da Pulsar).
+
+## 🗺️ Roadmap
+
+- [x] Player Windows nativo + texturas + teclado + MSAA
+- [x] Correção dos materiais do mundo
+- [x] Correção de folhagem (arco) e vidro
+- [ ] Zerar as texturas quebradas restantes (posto, 3ª pessoa)
+- [ ] Modo gráfico realista opcional (texturas HD, AA, iluminação)
+- [ ] Retrovisores funcionais no modo realista
+- [ ] Build reprodutível com um comando (`make.py all`)
+- [ ] AppImage Linux (via Wine) publicada
+- [ ] Releases automatizadas pelo GitHub Actions
+
+---
+
+## ⚖️ Licença e escopo
+
+O **código** deste repositório é MIT (veja [LICENSE](LICENSE)).
+
+Os assets, marcas e a lógica do jogo pertencem à **Pulsar** (Grand Truck
+Simulator). Este repositório **não distribui o jogo**: ele contém ferramentas
+que manipulam uma cópia local que **você** fornece. Use apenas com uma cópia
+legal do APK.
+
+*Projeto de fã, sem vínculo com a Pulsar. Não abra issues pedindo o APK ou os
+assets — eles não serão distribuídos.*

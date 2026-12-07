@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# build_appimage.sh - build a Linux AppImage of the GTS desktop control panel.
+# build_appimage.sh - build a Linux AppImage of the GTS desktop port.
 #
-#   ./packaging/linux/build_appimage.sh
+#   ./packaging/linux/build_appimage.sh                  # toolkit (panel)
+#   GTS_WITH_GAME=1 ./packaging/linux/build_appimage.sh  # panel + jogo nativo
 #
 # Requirements (Debian/Ubuntu): python3, python3-venv, libfuse2 (to *run* the
 # AppImage), curl.  The script downloads appimagetool into .cache/ on first use.
 #
-# Output: release/GTS-Port-x86_64.AppImage
+# Output: release/GTS-Port-$VER-x86_64.AppImage
 #
-# Note: like the Windows bundle this packages the tooling + game data, not a
-# Unity player.  See docs/BUILD.md for the player build step.
+# About GTS_WITH_GAME:
+#   Unity 4.6 has no Linux standalone player, so the game itself cannot be
+#   rebuilt for Linux.  This mode bundles the *Windows* build (game/) and runs
+#   it through Wine from AppRun.  Wine is a compatibility layer, not an
+#   emulator, but it must exist on the host: `sudo apt install wine64`.
+#   Consider it experimental until it has been validated on real distros.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +22,8 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 CACHE="$ROOT/.cache"
 REL="$ROOT/release"
 APPDIR="$REL/GTS-Port.AppDir"
-VER="${VER:-1.0}"
+VER="${VER:-0.1.0}"
+WITH_GAME="${GTS_WITH_GAME:-0}"
 
 mkdir -p "$CACHE" "$REL"
 
@@ -47,8 +53,23 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
 install -m 0755 "$REL/gts-desktop" "$APPDIR/usr/bin/gts-desktop"
 cp -r "$ROOT/tools" "$APPDIR/tools"
 cp -r "$ROOT/config" "$APPDIR/config"
-mkdir -p "$APPDIR/work"
-cp -r "$ROOT/work/Data" "$APPDIR/work/Data"
+
+# game data for the panel (patching source).  Absent on a fresh clone, so the
+# panel simply asks for the APK when it is missing.
+if [ -d "$ROOT/work/Data" ]; then
+  mkdir -p "$APPDIR/work"
+  cp -r "$ROOT/work/Data" "$APPDIR/work/Data"
+fi
+
+HAVE_GAME=0
+if [ "$WITH_GAME" = "1" ] && [ -f "$ROOT/game/GTS.exe" ]; then
+  echo "[*] empacotando build Windows para rodar via Wine"
+  cp -r "$ROOT/game" "$APPDIR/game"
+  rm -f "$APPDIR/game"/*.log
+  HAVE_GAME=1
+elif [ "$WITH_GAME" = "1" ]; then
+  echo "[!] GTS_WITH_GAME=1 mas game/GTS.exe nao existe; gere com tools/11_build_native.py"
+fi
 
 python3 - "$APPDIR/usr/share/icons/hicolor/256x256/apps/gts-desktop.png" <<'PY'
 import sys
@@ -82,13 +103,26 @@ cp "$APPDIR/usr/share/applications/gts-desktop.desktop" "$APPDIR/"
 ln -sf usr/share/icons/hicolor/256x256/apps/gts-desktop.png "$APPDIR/gts-desktop.png"
 ln -sf usr/share/icons/hicolor/256x256/apps/gts-desktop.png "$APPDIR/.DirIcon"
 
-cat > "$APPDIR/AppRun" <<'EOF'
+if [ "$HAVE_GAME" = "1" ]; then
+  cat > "$APPDIR/AppRun" <<'EOF'
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+export GTS_ROOT="$HERE"
+if [ -f "$HERE/game/GTS.exe" ] && command -v wine >/dev/null 2>&1; then
+  exec wine "$HERE/game/GTS.exe" "$@"
+fi
+echo "GTS: Wine nao encontrado (instale wine64) ou build ausente; abrindo o painel." >&2
+exec "$HERE/usr/bin/gts-desktop" "$@"
+EOF
+else
+  cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
 # Game data lives next to the AppRun; keep the toolkit rooted there.
 export GTS_ROOT="$HERE"
 exec "$HERE/usr/bin/gts-desktop" "$@"
 EOF
+fi
 chmod +x "$APPDIR/AppRun"
 
 TOOL="$CACHE/appimagetool-x86_64.AppImage"

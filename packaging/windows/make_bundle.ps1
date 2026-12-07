@@ -1,19 +1,23 @@
 # make_bundle.ps1 - assemble a portable Windows folder + zip of the toolkit.
 #
 #   powershell -ExecutionPolicy Bypass -File packaging\windows\make_bundle.ps1
+#   powershell ... -File packaging\windows\make_bundle.ps1 -ToolkitOnly
 #
 # Output:
 #   release\GTS-Port-Windows\            portable folder
 #   release\GTS-Port-Windows-<ver>.zip   same thing, zipped
 #
-# The folder contains the control panel (exe), the game data it patches, the
-# extracted desktop assets and the docs.  If  game\GTS.exe  exists (i.e. the
-# native build was made by tools\11_build_native.py), the playable game is
-# included too; use -SkipGame to build a toolkit-only bundle.
+# Modes:
+#   (default)     panel + game data + exported assets + native game (if built)
+#   -SkipGame     everything except game\ (no GTS.exe)
+#   -ToolkitOnly  only panel + tools + config + docs.  No game data at all:
+#                 this is the mode used for the public GitHub release, because
+#                 GTS_Data/ belongs to Pulsar and is not redistributable.
 
 param(
-    [string]$Version = "1.0",
-    [switch]$SkipGame
+    [string]$Version = "0.1.0",
+    [switch]$SkipGame,
+    [switch]$ToolkitOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,30 +38,31 @@ New-Item -ItemType Directory -Path $out | Out-Null
 Write-Host "[*] copiando executavel"
 Copy-Item $exe $out
 
-Write-Host "[*] copiando dados do jogo"
-robocopy (Join-Path $root "work\Data") (Join-Path $out "work\Data") /E /NFL /NDL /NJH /NJS /NP | Out-Null
+if (-not $ToolkitOnly) {
+    Write-Host "[*] copiando dados do jogo"
+    robocopy (Join-Path $root "work\Data") (Join-Path $out "work\Data") /E /NFL /NDL /NJH /NJS /NP | Out-Null
+}
+
+Write-Host "[*] copiando ferramentas"
+robocopy (Join-Path $root "tools") (Join-Path $out "tools") /E /XF *.pyc _probe_* _crop_* /XD __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null
 
 Write-Host "[*] copiando configuracao"
 robocopy (Join-Path $root "config") (Join-Path $out "config") /E /NFL /NDL /NJH /NJS /NP | Out-Null
 
-if (Test-Path (Join-Path $root "desktop\Assets\Extracted")) {
+if (-not $ToolkitOnly -and (Test-Path (Join-Path $root "desktop\Assets\Extracted"))) {
     Write-Host "[*] copiando assets exportados"
     robocopy (Join-Path $root "desktop\Assets\Extracted") (Join-Path $out "assets") /E /NFL /NDL /NJH /NJS /NP | Out-Null
 }
 
 $game = Join-Path $root "game"
-if (-not $SkipGame -and (Test-Path (Join-Path $game "GTS.exe"))) {
+if (-not $ToolkitOnly -and -not $SkipGame -and (Test-Path (Join-Path $game "GTS.exe"))) {
     Write-Host "[*] copiando o jogo nativo (GTS.exe + GTS_Data)"
     robocopy $game (Join-Path $out "game") /E /XF *.log /NFL /NDL /NJH /NJS /NP | Out-Null
 }
 
-foreach ($doc in @("README.md", "docs")) {
+foreach ($doc in @("README.md", "LICENSE", "docs")) {
     $p = Join-Path $root $doc
     if (Test-Path $p) { Copy-Item $p $out -Recurse }
-}
-
-Get-ChildItem $out -Recurse -Filter "*.orig" | ForEach-Object {
-    # keep backups: they are what "Restaurar original" uses
 }
 
 $zip = Join-Path $release "GTS-Port-Windows-$Version.zip"
