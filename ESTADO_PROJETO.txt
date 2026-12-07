@@ -217,6 +217,8 @@ apk/, dist/, release/ sao gitignored.
 --------------------------------------------------------------------------------
 tools/11_build_native.py      build nativo completo (passo a passo)
 tools/12_fix_world.py         fix dos materiais do mundo (com --revert)
+tools/13_fix_alpha_mats.py    texturas com alfa em shader opaco -> shader com alfa
+                              (AtlasTrees -> AlphaTest-Diffuse, anchor -> Alpha-VertexLit)
 tools/10_desktop_shaders.py   transplante de shaders; --all e --ui sao PERIGOSOS
                               (--ui quebra textos do NGUI; ja revertido)
 tools/07_desktopize.py        ETC_RGB4 -> RGB24 com mipmaps
@@ -241,6 +243,7 @@ Backups importantes (nao apagar):
   game/GTS_Data/*.android     assets originais da build Android
   game/GTS_Data/*.orig        mainData original
   game/GTS_Data/sharedassets1.assets.world  pre-12_fix_world
+  game/GTS_Data/sharedassets1.assets.alpha  pre-13_fix_alpha_mats
 
 --------------------------------------------------------------------------------
 11. COMANDOS UTEIS
@@ -250,6 +253,9 @@ python tools\11_build_native.py
 
 # reaplicar so o fix do mundo depois do build
 python tools\12_fix_world.py --data game/GTS_Data
+
+# reaplicar so o fix de transparencia depois do build
+python tools\13_fix_alpha_mats.py --data game/GTS_Data
 
 # aplicar teclado em um data dir
 python tools\04_keymap.py --data game\GTS_Data apply config\keymap.json
@@ -276,6 +282,14 @@ ilspycmd -p -o %TEMP%\gts_decomp work\Data\Managed\Assembly-UnityScript.dll
   sharedassets*.assets. Sempre fazer backup antes.
 * NAO usar 10_desktop_shaders.py --all nem --ui: quebram textos/icones do NGUI
   (caixas pretas). O modo seguro (padrao) e o que funciona.
+* NUNCA rodar ferramenta que grava assets com o GTS.exe aberto: o arquivo fica
+  em uso e a gravacao direta TRUNCA (aconteceu: sharedassets1.assets foi para
+  4.880 bytes e o jogo mostrou magenta em tudo). Agora 12/13/lib_unity4 usam
+  gravacao atomica (tmp + replace) e abortam se GTS.exe estiver rodando.
+  Se acontecer, restaurar do backup .world/.alpha e reaplicar com o jogo fechado.
+* Licao do magenta: "Shader Unsupported: ''" no player.log = PPtr de shader
+  invalido OU asset truncado. Conferir o TAMANHO do sharedassets antes de culpar
+  o shader (o arquivo cheio tem ~77 MB).
 * game/ e work/ sao gitignored: o estado do jogo nao vai para o GitHub; para
   reconstruir, use work/Data + 11_build_native + 12_fix_world + keymap.
 * O build aplica o keymap automaticamente (passo 1b), entao W/S persistem.
@@ -311,14 +325,27 @@ ilspycmd -p -o %TEMP%\gts_decomp work\Data\Managed\Assembly-UnityScript.dll
    ultimas coisas que deram certo."
 
 --------------------------------------------------------------------------------
-14. PROXIMO PASSO RECOMENDADO AO RETOMAR
+14. STATUS ATUAL (07/12/2026)
 --------------------------------------------------------------------------------
-1) Abrir o jogo e confirmar que o painel do showroom voltou a mostrar textos e
-   icones (o revert dos shaders de UI deve ter restaurado; comparar com
-   %TEMP%\gts_showroom2.png).
-2) Confirmar W acelerando (entrar na estrada, motor ligado, segurar W).
-3) Reproduzir o bug do "posto" e do terceiro pessoa com prints novos; localizar
-   materiais/meshes e corrigir como em 12_fix_world.
+* 13_fix_alpha_mats.py criado e aplicado: AtlasTrees (arco de folhagem, 4
+  objetos "Arco") -> AlphaTest-Diffuse e anchor (vidro) -> Alpha-VertexLit.
+  Showroom conferido sem magenta, log sem "Shader Unsupported: ''".
+* Durante o processo o sharedassets1.assets foi truncado (jogo aberto) e o jogo
+  mostrou magenta. Restaurado do .alpha; ferramentas agora gravam atomico e
+  recusam rodar com GTS.exe aberto.
+* O jogo esta de noite (sol do save na faixa noturna), entao prints do posto e
+  da estrada ficam escuros; isso e esperado, nao e bug de textura.
+* Ainda NAO confirmado em jogo: arco sem retangulo verde, vidro transparente,
+  W acelerando, posto de dia e terceira pessoa.
+
+--------------------------------------------------------------------------------
+15. PROXIMO PASSO RECOMENDADO AO RETOMAR
+--------------------------------------------------------------------------------
+1) Rodar o jogo de dia (esperar o sol virar ou usar save novo) e conferir:
+   arcos (sem retangulo verde), vidro do caminhao, posto e oficina/3a pessoa.
+2) Reproduzir o "posto" e a terceira pessoa com prints NOVOS (o print do usuario
+   nao chegou no contexto). Perguntar qual textura exatamente esta errada.
+3) Confirmar W acelerando (entrar na estrada, motor ligado, segurar W).
 4) Atacar os artefatos do terreno (triangulos grandes/UVs do atlas) com o teste
    de cor solida.
 5) So entao comecar o modo realista + espelhos e, por ultimo, o AppImage.

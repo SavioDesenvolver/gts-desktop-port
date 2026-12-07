@@ -183,9 +183,7 @@ def run(data_dir: str, dry_run: bool) -> dict:
             backup = original + BACKUP_EXT
             if not os.path.exists(backup):
                 shutil.copy2(original, backup)
-            payload = sf.save()
-            with open(original, "wb") as fh:
-                fh.write(payload)
+            U.save_serialized(sf, original)
     else:
         details = [f"  {it['base']}: {it['mat']} -> {it.get('target')} ({it['action']})"
                    for it in items]

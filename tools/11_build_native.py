@@ -31,6 +31,8 @@ import sys
 import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import lib_unity4 as U  # noqa: E402
 
 SKIP_SUFFIXES = (".orig", ".android", ".gles", ".bak", ".resS")
 
@@ -106,6 +108,7 @@ def main() -> int:
 
     if not os.path.isfile(os.path.join(args.data, "mainData")):
         sys.exit(f"mainData nao encontrado em {args.data}")
+    U.assert_game_closed()
     tpl = template_dir(args.unity)
     if not os.path.isdir(tpl):
         sys.exit(f"playback engine do Windows nao encontrado em {tpl}")
@@ -114,23 +117,23 @@ def main() -> int:
     if os.path.isdir(out_data):
         shutil.rmtree(out_data)
 
-    print(f"[1/7] copiando dados de {args.data} ...")
+    print(f"[1/9] copiando dados de {args.data} ...")
     n = copy_data(args.data, out_data)
     print(f"      {n} arquivos")
 
-    print("[1b/7] aplicando mapa de teclado (config/keymap.json) ...")
+    print("[1b/9] aplicando mapa de teclado (config/keymap.json) ...")
     km = _load_tool("04_keymap.py")
     km.cmd_apply(types.SimpleNamespace(
         data=out_data, file=os.path.join(ROOT, "config", "keymap.json"),
         dry_run=False))
 
-    print("[2/7] aplicando UnityEngine.dll e Mono desktop ...")
+    print("[2/9] aplicando UnityEngine.dll e Mono desktop ...")
     shutil.copy2(os.path.join(tpl, "Data", "Managed", "UnityEngine.dll"),
                  os.path.join(out_data, "Managed", "UnityEngine.dll"))
     shutil.copytree(os.path.join(tpl, "Data", "Mono"),
                     os.path.join(out_data, "Mono"), dirs_exist_ok=True)
 
-    print("[3/7] aplicando recursos internos desktop ...")
+    print("[3/9] aplicando recursos internos desktop ...")
     res_dir = os.path.join(out_data, "Resources")
     os.makedirs(res_dir, exist_ok=True)
     shutil.copy2(os.path.join(tpl, "Data", "Resources", "unity default resources"),
@@ -140,21 +143,35 @@ def main() -> int:
         sys.exit(f"unity_builtin_extra nao encontrado: {builtin}")
     shutil.copy2(builtin, os.path.join(res_dir, "unity_builtin_extra"))
 
-    print("[4/7] marcando arquivos como StandaloneWindows64 ...")
+    print("[4/9] marcando arquivos como StandaloneWindows64 ...")
     print(f"      {patch_platform(out_data)} arquivo(s) ajustado(s)")
 
-    print("[5/7] convertendo texturas ETC_RGB4 -> RGB24 ...")
+    print("[5/9] convertendo texturas ETC_RGB4 -> RGB24 ...")
     deskt = _load_tool("07_desktopize.py")
     res = deskt.convert(out_data, dry_run=False, skip_shaders=True)
     print(f"      {res['textures_converted']}/{res['textures_total']} texturas, "
           f"{res['files_changed']} arquivo(s)")
 
-    print("[6/7] aplicando shaders desktop (mapeamento seguro) ...")
+    print("[6/9] aplicando shaders desktop (mapeamento seguro) ...")
     shad = _load_tool("10_desktop_shaders.py")
     sres = shad.run(out_data, builtin, None, False, aggressive=False)
     print(f"      {sres['replaced']} shader(s) em {sres['files']} arquivo(s)")
 
-    print(f"[7/7] configurando MSAA {args.aa}x ...")
+    print("[7/9] corrigindo materiais do mundo ...")
+    world = _load_tool("12_fix_world.py")
+    wres = world.run(out_data, dry_run=False)
+    print(f"      {wres['materials']} material(is)")
+    for line in wres["details"]:
+        print(line)
+
+    print("[8/9] corrigindo materiais transparentes com shader opaco ...")
+    alpha = _load_tool("13_fix_alpha_mats.py")
+    ares = alpha.run(out_data, dry_run=False)
+    print(f"      {ares['materials']} material(is)")
+    for line in ares["details"]:
+        print(line)
+
+    print(f"[9/9] configurando MSAA {args.aa}x ...")
     aa = _load_tool("08_antialias.py")
     ares = aa.apply_samples(out_data, args.aa)
     print(f"      {ares['levels']} nivel(is) de qualidade")

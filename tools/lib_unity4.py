@@ -11,6 +11,7 @@ import json
 import os
 import shutil
 import sys
+import time
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -147,6 +148,46 @@ def patch_maindata(data_dir: str, mutator, dry_run: bool = False) -> dict:
 def ensure_config_dir() -> str:
     os.makedirs(CONFIG_DIR, exist_ok=True)
     return CONFIG_DIR
+
+
+def game_is_running() -> bool:
+    """True if the ported player is open (Windows)."""
+    if os.name != "nt":
+        return False
+    try:
+        import subprocess
+        out = subprocess.run(
+            ["tasklist", "/FI", "IMAGENAME eq GTS.exe"],
+            capture_output=True, text=True, timeout=10,
+        )
+        return "gts.exe" in (out.stdout or "").lower()
+    except Exception:
+        return False
+
+
+def assert_game_closed() -> None:
+    """Writing assets while the player holds them open truncates the file."""
+    if game_is_running():
+        sys.exit("GTS.exe esta aberto. Feche o jogo antes de gravar os assets.")
+
+
+def save_serialized(sf, path: str) -> int:
+    """Grava um SerializedFile de forma atomica (tmp + replace) e devolve o tamanho."""
+    assert_game_closed()
+    payload = sf.save()
+    tmp = path + ".tmp"
+    with open(tmp, "wb") as fh:
+        fh.write(payload)
+    last = None
+    for _ in range(8):
+        try:
+            os.replace(tmp, path)
+            return len(payload)
+        except PermissionError as exc:  # antivirus/indexer pode segurar o arquivo
+            last = exc
+            time.sleep(0.75)
+    raise last
+
 
 
 def load_json(path: str):
