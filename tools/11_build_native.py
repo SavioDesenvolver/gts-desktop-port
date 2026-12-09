@@ -13,7 +13,9 @@ O que faz, em ordem:
   4. marca os arquivos serializados como StandaloneWindows64;
   5. converte texturas ETC_RGB4 -> RGB24 (07_desktopize);
   6. troca shaders GLES por equivalentes desktop seguros (10_desktop_shaders);
-  7. liga MSAA 4x nas QualitySettings (08_antialias).
+  7. conserta materiais do mundo (12), os transparentes (13) e aponta os
+     materiais para os shaders embutidos de verdade (15);
+  8. liga MSAA 4x nas QualitySettings (08_antialias).
 
 Uso:
   python tools/11_build_native.py
@@ -170,6 +172,13 @@ def main() -> int:
     print(f"      {ares['materials']} material(is)")
     for line in ares["details"]:
         print(line)
+
+    print("[8b/9] apontando materiais para os shaders desktop embutidos ...")
+    shref = _load_tool("15_fix_shader_refs.py")
+    rres = shref.run(out_data, dry_run=False)
+    print(f"      {rres['materials']} material(is)"
+          + (f", {len(rres['skipped'])} sem unity_builtin_extra"
+             if rres["skipped"] else ""))
 
     print(f"[9/9] configurando MSAA {args.aa}x ...")
     aa = _load_tool("08_antialias.py")

@@ -1,6 +1,6 @@
 ================================================================================
  GTS DESKTOP PORT - ESTADO DO PROJETO / HANDOFF
- Atualizado: 06/12/2026 (fim da sessao)
+ Atualizado: 09/12/2026 (fim da sessao)
  Repo: https://github.com/SavioDesenvolver/gts-desktop-port  (branch main)
  Pasta local: C:\Users\savio\Desktop\codigos\jogos\gts-port
 ================================================================================
@@ -325,29 +325,53 @@ ilspycmd -p -o %TEMP%\gts_decomp work\Data\Managed\Assembly-UnityScript.dll
    ultimas coisas que deram certo."
 
 --------------------------------------------------------------------------------
-14. STATUS ATUAL (07/12/2026)
+14. STATUS ATUAL (09/12/2026)
 --------------------------------------------------------------------------------
-* 13_fix_alpha_mats.py criado e aplicado: AtlasTrees (arco de folhagem, 4
-  objetos "Arco") -> AlphaTest-Diffuse e anchor (vidro) -> Alpha-VertexLit.
-  Showroom conferido sem magenta, log sem "Shader Unsupported: ''".
-* Durante o processo o sharedassets1.assets foi truncado (jogo aberto) e o jogo
-  mostrou magenta. Restaurado do .alpha; ferramentas agora gravam atomico e
-  recusam rodar com GTS.exe aberto.
-* O jogo esta de noite (sol do save na faixa noturna), entao prints do posto e
-  da estrada ficam escuros; isso e esperado, nao e bug de textura.
+* 15_fix_shader_refs.py criado e aplicado em game/GTS_Data:
+    58 materiais (25 em sharedassets1.assets + 33 em sharedassets2.assets)
+    agora apontam m_Shader direto para o shader em Resources/unity_builtin_extra
+    (fileid = indice_externo+1).  Reflect-Diffuse/Reflect-BumpSpec/CarPaint*
+    -> Normal-Diffuse; Alpha-* mantem alfa; Illumin/Unlit/Mobile -> o equivalente
+    desktop.  Backups .shref (--revert).  O passo 8b do 11_build_native ja aplica.
+    Por que: transplantar so o m_Script do shader nao basta, m_Dependencies fica
+    apontando para materiais locais e o D3D11 invalida o shader (bloco branco).
+* 14_audit_mats.py: le 5199 renderers, 144 materiais usados, 46 com alerta.
+    - 5 sao ALFA-EM-OPACO reais (PeterbiltChrome 45%, interiorScavia360 23%,
+      interiorScavia360Chasis, interiorScavia580, interiorActros 31%).
+    - 41 sao SHADER-NAO-DESKTOP, mas sao Mobile-Diffuse/VertexLit/Particle-Add/
+      Unlit-Alpha/Illumin-Diffuse, que EXISTEM no builtin desktop; o alerta e
+      conservador, conferir visualmente antes de tratar como bug.
+* Build limpo validado (game/ reconstruido em 08/12 23:52): showroom OK, Scavia
+  R360 com cabine/bau/rodas texturizados, UI/NGUI intacta, sem magenta no log.
+  lib_unity4.save_serialized fecha o reader do UnityPy antes do replace (era a
+  causa do PermissionError) e tenta 20x.
+
+* BUG CONFIRMADO - O JOGO SEMPRE COMECA DE NOITE E O SOL NAO ANDA:
+    - SunManager.Start le PlayerPrefs "degrees"; SaveManager.Save grava
+      SetFloat("degrees", sunManager.degrees).
+    - O SunManager do menu tem degrees serializado ~0 (0xA0000000) e rotSpeed ~0;
+      logo o save grava 0 e o nivel carrega com o sol em ~0 (noite/amanhecer).
+    - Teste feito: setar HKCU\...\degrees_h2631614722 = 0x425E0000 (55.5f),
+      abrir, clicar Drive -> o jogo regrava 0xA0000000 e continua escuro.
+      Prova de que o SaveManager do menu sobrescreve o PlayerPrefs ao entrar.
+    - Correcao necessaria: editar o campo degrees do MonoBehaviour SunManager do
+      menu para 55.5 (0x425E0000) OU neutralizar a gravacao.  UnityPy nao le os
+      campos de MonoBehaviour neste build (so o cabecalho m_GameObject/m_Enabled/
+      m_Name/m_Script); sera preciso localizar por bytes (procurar 0xA0000000) ou
+      usar outra versao da UnityPy/AssetStudio.  NAO editar level*.  Candidato:
+      sharedassets0.assets tem 26 ocorrencias de 00 00 00 A0.
 * Ainda NAO confirmado em jogo: arco sem retangulo verde, vidro transparente,
-  W acelerando, posto de dia e terceira pessoa.
+  W acelerando, posto de dia e terceira pessoa (tudo depende de resolver o dia).
 
 --------------------------------------------------------------------------------
 15. PROXIMO PASSO RECOMENDADO AO RETOMAR
 --------------------------------------------------------------------------------
-1) Rodar o jogo de dia (esperar o sol virar ou usar save novo) e conferir:
-   arcos (sem retangulo verde), vidro do caminhao, posto e oficina/3a pessoa.
-2) Reproduzir o "posto" e a terceira pessoa com prints NOVOS (o print do usuario
-   nao chegou no contexto). Perguntar qual textura exatamente esta errada.
-3) Confirmar W acelerando (entrar na estrada, motor ligado, segurar W).
+1) Resolver o dia/noite (item acima): patch do degrees do SunManager do menu.
+   Validar no showroom e na estrada (deve ficar claro, sem flicker).
+2) Com o jogo de dia, conferir: arcos, vidro, W acelerando, posto e 3a pessoa.
+3) Tratar os 5 materiais ALFA-EM-OPACO (o PeterbiltChrome e o mais visivel).
 4) Atacar os artefatos do terreno (triangulos grandes/UVs do atlas) com o teste
-   de cor solida.
+   de cor solida (tools/_test_colors.py).
 5) So entao comecar o modo realista + espelhos e, por ultimo, o AppImage.
 6) Manter commits pequenos a cada avanco e dar push.
 

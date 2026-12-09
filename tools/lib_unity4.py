@@ -175,17 +175,34 @@ def save_serialized(sf, path: str) -> int:
     """Grava um SerializedFile de forma atomica (tmp + replace) e devolve o tamanho."""
     assert_game_closed()
     payload = sf.save()
+    # O UnityPy mantem o arquivo original aberto (fsspec/mmap).  No Windows um
+    # replace falha enquanto qualquer handle estiver aberto — inclusive o
+    # nosso.  Fechar o leitor antes de trocar o arquivo resolve o PermissionError.
+    try:
+        reader = getattr(sf, "reader", None)
+        if reader is not None:
+            reader.dispose()
+    except Exception:
+        pass
     tmp = path + ".tmp"
     with open(tmp, "wb") as fh:
         fh.write(payload)
     last = None
-    for _ in range(8):
+    # O Windows Defender/indexador/OneDrive costuma segurar o arquivo por alguns
+    # segundos logo depois de escrever um asset grande.  Retentativas evitam
+    # falhar o build inteiro no fim (o motivo real do lock era o reader do
+    # UnityPy, ja fechado acima).
+    for _ in range(20):
         try:
             os.replace(tmp, path)
             return len(payload)
         except PermissionError as exc:  # antivirus/indexer pode segurar o arquivo
             last = exc
-            time.sleep(0.75)
+            time.sleep(1.0)
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
     raise last
 
 
