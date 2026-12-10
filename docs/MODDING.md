@@ -185,9 +185,19 @@ próprio Unity 4.6.8f1. Nomes/paths úteis:
 | pathID | Shader |
 |---|---|
 | 7 | `Normal-Diffuse` |
+| 10 | `Illumin-Diffuse` |
+| 20 | `Reflect-Diffuse` |
+| 23 | `Reflect-BumpSpec` |
 | 30 | `Alpha-Diffuse` |
 | 34 | `Alpha-VertexLit` |
 | 51 | `AlphaTest-Diffuse` |
+| 200 | `Particle Add` |
+| 10701 | `Mobile-VertexLit` |
+| 10703 | `Mobile-Diffuse` |
+| 10750 | `Unlit-Alpha` |
+
+(Os `Mobile-*` e `Unlit-Alpha` já existem no desktop; o alerta do auditor é
+conservador.)
 
 ### Como apontar o material para outro shader
 
@@ -210,7 +220,29 @@ python tools\12_fix_world.py --data game\GTS_Data
 
 python tools\13_fix_alpha_mats.py --show
 python tools\13_fix_alpha_mats.py --data game\GTS_Data
+
+python tools\14_audit_mats.py --data game\GTS_Data   # diagnóstico
+python tools\15_fix_shader_refs.py --show            # PPtrs de shader
+python tools\15_fix_shader_refs.py --data game\GTS_Data
 ```
+
+### Shader "transplantado" que continua branco (m_Dependencies)
+
+Trocar só o `m_Script` do shader (o que o `10_desktop_shaders.py` faz) **não
+basta** quando o shader transplantado depende de objetos locais. O campo
+`m_Dependencies` continua apontando para materiais/objetos do arquivo Android
+que não existem no player desktop; o D3D11 invalida o shader e o objeto aparece
+**branco** (foi o caso do caminhão e do skydome).
+
+A correção é o **material** apontar `m_Shader` direto para o shader em
+`game/GTS_Data/Resources/unity_builtin_extra`:
+
+- `m_FileID` = índice externo + 1 (no projeto, `3`);
+- `m_PathID` = pathID do shader embutido (tabela abaixo).
+
+O `15_fix_shader_refs.py` faz isso em 58 materiais e, no desktop, converte
+`Reflect-*`/`CarPaintReflective*` (que renderizam branco no D3D11) para
+`Normal-Diffuse`. Backups ficam em `.shref`; `--revert` desfaz.
 
 Estado atual das correções:
 
@@ -238,6 +270,10 @@ O material antigo às vezes carrega `_Color` cinza (0.61) e tint por vértice. O
 python tools\10_desktop_shaders.py --show      # mapeamento
 python tools\10_desktop_shaders.py             # modo seguro
 ```
+
+O `15_fix_shader_refs.py` é o complemento: o `10` transpõe o shader em si; o
+`15` garante que o **material** aponte para ele de forma válida no D3D11
+(veja `m_Dependencies` na seção 4). O build já roda os dois.
 
 **Nunca** rode `--all` ou `--ui`:
 
@@ -290,15 +326,39 @@ lógico. As mais úteis:
 | `fuel<N>` | combustível |
 | `RestTime` | tempo restante do frete |
 
-Para sortear um horário (ex.: testar de dia), feche o jogo e apague `degrees`:
+### Bug conhecido: o jogo volta sempre para a noite
+
+O código decompilado mostra o fluxo:
+
+- `SunManager.Start` lê `PlayerPrefs.GetFloat("degrees")` (ou sorteia
+  `Random.Range(0, 360)` se a chave não existir);
+- `SaveManager.Save` grava `PlayerPrefs.SetFloat("degrees", sunManager.degrees)`.
+
+No port, o `SunManager` do **menu** tem `degrees` serializado em ~0
+(`0xA0000000`, ≈ `-1.08e-19`) e `rotSpeed` ~0. Ao clicar em *Drive*, o
+`SaveManager` grava esse ~0 por cima do valor que você tiver posto, e o nível
+carrega com o sol em ~0 — noite/amanhecer, sem o sol avançar.
+
+Teste feito: gravar `55.5` (`0x425E0000`) na chave e abrir o jogo. Ao entrar no
+nível, o jogo regravou `0xA0000000` e continuou escuro. Portanto **apagar a
+chave também não resolve** de forma estável.
+
+Gravar o valor manualmente (só para inspecionar o showroom):
 
 ```powershell
-$k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Pulsar\Grand Truck Simulator", $true)
-$k.GetValueNames() | Where-Object { $_ -like "degrees*" } | ForEach-Object { $k.DeleteValue($_) }
+# 0x425E0000 = float 55.5
+Set-ItemProperty "HKCU:\Software\Pulsar\Grand Truck Simulator" `
+  -Name "degrees_h2631614722" -Value 0x425E0000 -Type DWord
 ```
 
-Na próxima abertura o jogo sorteia `Random.Range(0, 360)`. Para gravar valores
-com `09_seed_prefs.py`, veja `config/playerprefs.json`.
+Correção definitiva (roadmap): editar o campo `degrees` do `MonoBehaviour`
+`SunManager` do menu no asset serializado (ou neutralizar a gravação), sempre
+**sem** editar `level*.` diretamente. A UnityPy atual não lê os campos de
+`MonoBehaviour` deste build (só o cabeçalho), então será preciso localizar por
+bytes (`0xA0000000`) ou usar outra versão/AssetStudio.
+
+Para gravar outros valores com `09_seed_prefs.py`, veja
+`config/playerprefs.json`.
 
 ---
 

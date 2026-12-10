@@ -67,7 +67,11 @@ os `.splitN` remontados. Saida: `game/`.
 4. **marca os arquivos serializados** como StandaloneWindows64 (secao 3).
 5. **converte texturas** ETC_RGB4 -> RGB24 (secao 4).
 6. **transplanta shaders** GLES -> desktop (secao 5).
-7. **liga MSAA** (secao 6).
+7. **corrige os materiais do mundo** (`12_fix_world.py`).
+8. **corrige materiais com alfa em shader opaco** (`13_fix_alpha_mats.py`).
+8b. **reaponta 58 materiais para os shaders embutidos do desktop**
+    (`15_fix_shader_refs.py`, secao 5).
+9. **liga MSAA** (secao 6).
 
 No fim, copia `player_win.exe` para `game/GTS.exe` se ainda nao existir.
 
@@ -151,9 +155,19 @@ WARNING: Shader Unsupported: 'Car Paint Reflective' - Pass 'FORWARD' shader stat
 
 A solucao e **transplantar** o typetree de um shader equivalente compilado para
 desktop. O `unity_builtin_extra` instalado com o editor tem esses shaders ja
-compilados para D3D11/OpenGL (e por isso funciona no player). Como o transplante
-mantem o **mesmo path id** do shader original, todos os materiais que apontam
-para ele continuam validos - nenhum material precisa ser reescrito.
+compilados para D3D11/OpenGL (e por isso funciona no player).
+
+**Porem o transplante sozinho nao basta.** O campo `m_Dependencies` do shader
+transplantado continua apontando para objetos locais (materiais) que nao existem
+no player desktop; o D3D11 invalida o shader e o objeto aparece **branco** (foi
+o caso do caminhao e do skydome). A solucao completa tem duas partes:
+
+1. o shader existe compilado no `unity_builtin_extra` (transplante ou uso direto);
+2. o **material** aponta `m_Shader` direto para esse shader embutido
+   (`m_FileID = indice_externo + 1`, `m_PathID` do shader) - feito pelo
+   `15_fix_shader_refs.py` (passo 8b). No desktop ele tambem converte
+   `Reflect-*`/`CarPaintReflective*` para `Normal-Diffuse`, porque esses shaders
+   renderizam branco no D3D11.
 
 Mapeamento seguro (`tools/10_desktop_shaders.py`):
 
@@ -183,9 +197,11 @@ renderiza normalmente - inclusive com o MSAA ligado.
 - **Quads brancos/rosados** perto do caminhao: sao malhas de detalhe que usam
   shaders customizados sem equivalente desktop (o shader cai no default). Sao
   poucos objetos e nao afetam o jogo.
-- **Car paint aproximado**: o reflexo do caminhao usa `Reflect-*`; a cor e o
-  brilho ficam proximos, mas nao identicos ao original GLES. Um rebuild no
-  editor resolveria esse ponto.
+- **Car paint sem reflexo**: no desktop os shaders `Reflect-*` ficam brancos, por
+  isso o `15` os troca por `Normal-Diffuse` (cor chapada). O visual fica
+  proximo, mas sem o reflexo do original GLES. Um rebuild no editor resolveria.
+- **Materiais com alfa em shader opaco** (5 restantes): o `14_audit_mats.py`
+  lista; o `13_fix_alpha_mats.py` corrige os que tem recorte/transparencia.
 
 ---
 
